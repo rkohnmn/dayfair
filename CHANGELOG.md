@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Occupancy weights now use exact integer shares, so largest-remainder cent allocation no longer mis-ranks tied fractional remainders.
+- README worked-example settlement figures now match the calculator.
+- GitHub Pages deploys are no longer cancelled by pull-request workflow runs.
+
 ## 1.0.1 — 2026-10-26
 
 - Added Open Graph and X social card metadata, accessible image description, and free WebApplication structured data.

@@ -3,6 +3,13 @@ export const MAX_PEOPLE = 16;
 export const MAX_BILLS = 40;
 export const MAX_DAYS = 366;
 const DAY_MS = 86400000;
+// lcm(1..MAX_PEOPLE) so each day's 1/n occupancy share is an exact integer.
+const USAGE_SHARE_SCALE = (() => {
+  const gcd = (a, b) => b ? gcd(b, a % b) : a;
+  let scale = 1;
+  for (let n = 2; n <= MAX_PEOPLE; n++) scale = scale / gcd(scale, n) * n;
+  return scale;
+})();
 
 export function dayNumber(value) {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new Error('Enter a valid date (YYYY-MM-DD).');
@@ -38,6 +45,8 @@ export function apportion(cents, weights) {
   const sum = weights.reduce((a,b)=>a+b, 0);
   if (!Number.isFinite(sum)) throw new Error('Sharing weights overflowed.');
   if (sum <= 0) { if (cents === 0) return weights.map(()=>0); throw new Error('A bill has nobody eligible to share it.'); }
+  // Integer weights can be apportioned exactly; binary floats mis-rank tied remainders.
+  if (weights.every(Number.isSafeInteger)) return apportionSafeIntegers(cents, weights);
   // Retain original rounding for ordinary weights; avoid overflow only when needed.
   const parts = weights.map(w => {
     const product = cents * w;
@@ -47,7 +56,23 @@ export function apportion(cents, weights) {
   const result = parts.map(Math.floor);
   let remaining = cents - result.reduce((a,b)=>a+b, 0);
   const order = parts.map((p,i)=>({i, fraction:p-result[i]})).sort((a,b) => b.fraction-a.fraction || a.i-b.i);
+  if (remaining < 0 || remaining > order.length) throw new Error('Invalid computed sharing share.');
   for (let i=0; i<remaining; i++) result[order[i].i]++;
+  return result;
+}
+
+function apportionSafeIntegers(cents, weights) {
+  const total = weights.reduce((sum, weight) => sum + BigInt(weight), 0n);
+  const amount = BigInt(cents);
+  const parts = weights.map((weight, i) => {
+    const product = amount * BigInt(weight);
+    return {i, whole: product / total, frac: product % total};
+  });
+  const result = parts.map(part => Number(part.whole));
+  let remaining = cents - result.reduce((a,b)=>a+b, 0);
+  const order = parts.slice().sort((a,b) => a.frac === b.frac ? a.i - b.i : (a.frac > b.frac ? -1 : 1));
+  if (remaining < 0 || remaining > order.length) throw new Error('Invalid computed sharing share.');
+  for (let i = 0; i < remaining; i++) result[order[i].i]++;
   return result;
 }
 
@@ -114,7 +139,7 @@ export function reconcile(people, bills) {
       });
       activity.push({date:isoDay(day), ids:present.map(i=>members[i].id)});
       if (!present.length && bill.amount - bill.fixed > 0) uncovered.push(isoDay(day));
-      else for (const i of present) weights[i] += 1 / present.length;
+      else for (const i of present) weights[i] += USAGE_SHARE_SCALE / present.length;
     }
     if (uncovered.length) throw new Error(`${bill.name}: nobody is present on ${uncovered[0]}${uncovered.length>1?` and ${uncovered.length-1} other day(s)`:''}. Adjust residence/absence dates or make the charge fully fixed.`);
     const eligibleCount = residenceDays.filter(n=>n>0).length;

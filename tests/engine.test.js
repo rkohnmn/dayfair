@@ -56,6 +56,35 @@ test('example always reconciles completely',()=>{
   assert.equal(r.total,35100);assert.equal(r.entries.length,3);
   assert.equal(r.balances.reduce((sum,b)=>sum+b.net,0),0);
   assert.equal(r.entries.reduce((sum,e)=>sum+e.shares.reduce((s,x)=>s+x.due,0),0),35100);
+  assert.deepEqual(r.entries[0].shares.map(s=>s.variable),[7667,4667,2666]);
+  assert.deepEqual(r.balances.map(b=>[b.paid,b.due,b.net]),[[27600,15886,11714],[7500,10799,-3299],[0,8415,-8415]]);
+  assert.deepEqual(r.transfers.map(t=>[t.from,t.to,t.cents]),[['jo','alex',8415],['sam','alex',3299]]);
+});
+test('tied occupancy remainders keep listed resident order',()=>{
+  // Three residents share every day, so each exact usage share is identical and leftover cents follow index order.
+  const people=['A','B','C'].map(id=>member(id));
+  const r=compute(people,[bill({amount:'1.00'})]);
+  assert.deepEqual(r.entries[0].shares.map(s=>s.due),[34,33,33]);
+});
+test('integer apportionment stays exact when products exceed IEEE-safe integers',()=>{
+  const shares=apportion(9999999999,[263783520,131891760,65945880]);
+  assert.equal(shares.reduce((a,b)=>a+b,0),9999999999);
+  assert.deepEqual(shares,[5714285714,2857142857,1428571428]);
+});
+test('occupancy cent allocation matches exact rational largest remainders',()=>{
+  const people=[
+    member('P0','2026-09-06','2026-09-21'),
+    member('P1','2026-09-09','2026-09-22'),
+    member('P2','2026-09-02','2026-09-23',[{from:'2026-09-04',to:'2026-09-07'}]),
+    member('P3','2026-09-05','2026-09-24'),
+    member('P4','2026-09-08','2026-09-25'),
+    member('P5','2026-09-01','2026-09-26',[{from:'2026-09-03',to:'2026-09-06'}]),
+    member('P6','2026-09-04','2026-09-27'),
+    member('P7','2026-09-07','2026-09-28')
+  ];
+  const r=compute(people,[bill({from:'2026-09-01',to:'2026-09-28',amount:'45.55',fixed:'14.45',fixedRule:'days',payerId:'P0'})]);
+  assert.deepEqual(r.entries[0].shares.map(s=>s.variable),[256,196,397,368,281,507,599,506]);
+  assert.deepEqual(r.entries[0].shares.map(s=>s.due),[399,321,593,546,442,739,813,702]);
 });
 test('malformed configurations are rejected',()=>{
   assert.throws(()=>compute([member('A'),member('A')],[bill()]),/unique IDs/);

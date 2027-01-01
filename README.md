@@ -132,15 +132,15 @@ Debtors ($\text{Net} < 0$) and creditors ($\text{Net} > 0$) are greedily matched
 ### Resulting Settlement:
 ```text
 BALANCES (paid minus owed):
-Alex: paid $276.00, owes $152.07, net +$123.93 (Creditor)
-Sam:  paid  $75.00, owes $117.75, net  -$42.75 (Debtor)
-Jo:   paid   $0.00, owes  $81.18, net  -$81.18 (Debtor)
+Alex: paid $276.00, owes $158.86, net +$117.14 (Creditor)
+Sam:  paid  $75.00, owes $107.99, net  -$32.99 (Debtor)
+Jo:   paid   $0.00, owes  $84.15, net  -$84.15 (Debtor)
 
 SETTLE UP (2 transfers):
-Jo  pays Alex $81.18
-Sam pays Alex $42.75
+Jo  pays Alex $84.15
+Sam pays Alex $32.99
 --------------------
-Sum of payments = $123.93 = Net balance (Exactly zero-sum)
+Sum of payments = $117.14 = Net balance (Exactly zero-sum)
 ```
 
 ---
